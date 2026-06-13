@@ -6,6 +6,7 @@ import { Bunnies } from "./modules/bunnies/Bunnies";
 import { DrumMachine } from "./modules/drum_machine/DrumMachine";
 import { Draw } from "./modules/draw/Draw";
 import { Move } from "./modules/move/Move";
+import { Transport } from "./modules/transport/Transport";
 import { CellLoop, StreamSink, Cell, Transaction, Operational } from "sodiumjs"
 import { SelfDisposingContainer } from "../lib/display/SelfDisposingContainer";
 import { FPS } from "./fps/FPS";
@@ -24,7 +25,8 @@ const topMenu = new Menu([
     CreateMenuItem("switch"),
     CreateMenuItem("draw"),
     CreateMenuItem("move", "move & tap"),
-    CreateMenuItem("drum_machine", "drum machine")
+    CreateMenuItem("drum_machine", "drum machine"),
+    CreateMenuItem("transport"),
 ]);
 stage.addChild(topMenu);
 
@@ -40,6 +42,7 @@ const cScene = topMenu.sClicked.map(id => {
         case "draw": return new Draw();
         case "move": return new Move();
         case "drum_machine": return new DrumMachine();      
+        case "transport": return new Transport();
     }
 }).hold(undefined);
 
@@ -58,4 +61,4 @@ Operational.updates(cScene).snapshot(cScene, (newScene, oldScene) => {
 });
 
 //force starting module (via menu)
-topMenu.forceId("simple");
+topMenu.forceId("transport");
