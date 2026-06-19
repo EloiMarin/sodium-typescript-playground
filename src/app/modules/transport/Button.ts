@@ -8,7 +8,7 @@ export class Button extends SelfDisposingContainer {
 
     private _sPressed:StreamSink<boolean>;
 
-    constructor(label: string) {
+    constructor(label: string, pressedOverride: Stream<boolean> = new StreamSink<boolean>()) {
         super();
 
         //dispatch changes when clicked
@@ -20,7 +20,8 @@ export class Button extends SelfDisposingContainer {
         //re-render when the cell is updated
         this.unlisten =
             this._sPressed
-            .listen(isPressed => this.render(label, isPressed));
+                .merge(pressedOverride, (a, b) => b)
+                .listen(isPressed => this.render(label, isPressed));
 
         //initial render is required to get the width
         this.render(label, false);
