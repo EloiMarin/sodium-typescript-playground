@@ -67,6 +67,18 @@ class ControlKeyStream {
     }
 }
 
+type Loop =
+    { begin: number; end: number; }
+    | null;
+
+const is_loop_end_overshoot = (loop: Loop, position_before: number, position_after: number) =>
+    loop && position_before < loop.end && position_after >= loop.end;
+
+const wrap_loop = (loop: Loop, position_delta: number) =>
+    loop
+        ? position_delta - (loop.end - loop.begin)
+        : position_delta;
+
 export class Transport extends SelfDisposingContainer {
     private _dispose: () => void;
 
@@ -80,6 +92,7 @@ export class Transport extends SelfDisposingContainer {
             sampleRate: new Button("Sample rate"),
             audioFrame: new Button("Audio frame", controlKey.stream),
             resetPosition: new Button("Reset position"),
+            loopEnabled: new Button("Loop enabled"),
         };
         buttons.videoFrame.y = CanvasHeight / 4 - HEIGHT / 4;
         this.addChild(buttons.videoFrame);
@@ -93,8 +106,12 @@ export class Transport extends SelfDisposingContainer {
         this.addChild(buttons.audioFrame);
 
         buttons.resetPosition.y = CanvasHeight / 4 - HEIGHT / 4;
-        buttons.resetPosition.x = 500;
+        buttons.resetPosition.x = 480;
         this.addChild(buttons.resetPosition);
+
+        buttons.loopEnabled.y = CanvasHeight / 4 - HEIGHT / 4;
+        buttons.loopEnabled.x = 660;
+        this.addChild(buttons.loopEnabled);
 
         const transport = pixi.Transport(WIDTH, HEIGHT);
         transport.y = CanvasHeight / 2 - HEIGHT / 2;
@@ -123,8 +140,14 @@ export class Transport extends SelfDisposingContainer {
                     .filter(Number.isFinite);
 
             const position_loop = new CellLoop<number>();
-            const loop_state = new CellSink({});
-            const tempo_map = new CellSink({});
+
+            const hardcoded_loop = { begin: 1.0, end: 2.0 };
+            const loop_state: Cell<{ begin: number; end: number} | null> =
+                buttons.loopEnabled
+                    .sPressed
+                    .map(pressed => pressed ? hardcoded_loop : null)
+                    .hold(null);
+            const tempo_map = new CellSink(null);
 
             const position_delta =
                 time_delta_s.snapshot4(
@@ -133,7 +156,12 @@ export class Transport extends SelfDisposingContainer {
                     tempo_map,
                     (time_delta, position, loop, tempo) =>
                     {
-                        // TODO Use loop and tempo map state to express position in musical time.
+                        // TODO Use tempo map.
+                        // TODO Express position in musical time.
+
+                        if (is_loop_end_overshoot(loop, position, position + time_delta))
+                            return wrap_loop(loop, time_delta);
+
                         return time_delta;
                     }
                 )
@@ -158,6 +186,7 @@ export class Transport extends SelfDisposingContainer {
         this._dispose = () => {
             unlisteners.forEach(unlistener => unlistener());
             this.removeChild(transport);
+            this.removeChild(buttons.loopEnabled);
             this.removeChild(buttons.resetPosition);
             this.removeChild(buttons.audioFrame);
             this.removeChild(buttons.sampleRate);
