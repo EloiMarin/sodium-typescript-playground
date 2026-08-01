@@ -67,17 +67,35 @@ class ControlKeyStream {
     }
 }
 
-type Loop =
+type LoopState =
     { begin: number; end: number; }
     | null;
 
-const is_loop_end_overshoot = (loop: Loop, position_before: number, position_after: number) =>
+type TempoMap = {} | null;
+
+const isLoopEndOvershoot = (loop: LoopState, position_before: number, position_after: number) =>
     loop && position_before < loop.end && position_after >= loop.end;
 
-const wrap_loop = (loop: Loop, position_delta: number) =>
+const wrapLoop = (loop: LoopState, position_delta: number) =>
     loop
         ? position_delta - (loop.end - loop.begin)
         : position_delta;
+
+function positionSnapshot(
+  timeDelta: number,
+  position: number,
+  loopState: LoopState,
+  tempoMap: TempoMap
+)
+{
+  // TODO Use tempo map.
+  // TODO Express position in musical time.
+
+  if (isLoopEndOvershoot(loopState, position, position + timeDelta))
+      return wrapLoop(loopState, timeDelta);
+
+  return timeDelta;
+}
 
 export class Transport extends SelfDisposingContainer {
     private _dispose: () => void;
@@ -141,29 +159,20 @@ export class Transport extends SelfDisposingContainer {
 
             const position_loop = new CellLoop<number>();
 
-            const hardcoded_loop = { begin: 1.0, end: 2.0 };
-            const loop_state: Cell<{ begin: number; end: number} | null> =
+            const hardcoded_loop: LoopState = { begin: 1.0, end: 2.0 };
+            const loop_state: Cell<LoopState> =
                 buttons.loopEnabled
                     .sPressed
                     .map(pressed => pressed ? hardcoded_loop : null)
                     .hold(null);
-            const tempo_map = new CellSink(null);
+            const tempo_map = new CellSink<TempoMap>(null);
 
             const position_delta =
                 time_delta_s.snapshot4(
                     position_loop,
                     loop_state,
                     tempo_map,
-                    (time_delta, position, loop, tempo) =>
-                    {
-                        // TODO Use tempo map.
-                        // TODO Express position in musical time.
-
-                        if (is_loop_end_overshoot(loop, position, position + time_delta))
-                            return wrap_loop(loop, time_delta);
-
-                        return time_delta;
-                    }
+                    positionSnapshot
                 )
 
             const position = deltaAccumulator(
