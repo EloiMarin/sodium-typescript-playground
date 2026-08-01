@@ -9,6 +9,7 @@ import { CanvasWidth, CanvasHeight } from "../../main/Main";
 
 const WIDTH = 10;
 const HEIGHT = 400;
+const PIXELS_PER_SECOND = 128;
 
 interface Motion {
     x:number;
@@ -70,6 +71,8 @@ class ControlKeyStream {
 type LoopState =
     { begin: number; end: number; }
     | null;
+
+const hardcoded_loop: LoopState = { begin: 1.0, end: 2.0 };
 
 type TempoMap = {} | null;
 
@@ -135,6 +138,14 @@ export class Transport extends SelfDisposingContainer {
         transport.y = CanvasHeight / 2 - HEIGHT / 2;
         this.addChild(transport);
 
+        const loopOverlay = pixi.Loop(
+            hardcoded_loop.begin * PIXELS_PER_SECOND,
+            hardcoded_loop.end * PIXELS_PER_SECOND,
+            HEIGHT
+        );
+        loopOverlay.y = transport.y;
+        this.addChild(loopOverlay);
+
         const unlisteners = new Array<() => void>();
 
         const ticker = new Ticker();
@@ -159,13 +170,18 @@ export class Transport extends SelfDisposingContainer {
 
             const position_loop = new CellLoop<number>();
 
-            const hardcoded_loop: LoopState = { begin: 1.0, end: 2.0 };
             const loop_state: Cell<LoopState> =
                 buttons.loopEnabled
                     .sPressed
                     .map(pressed => pressed ? hardcoded_loop : null)
                     .hold(null);
             const tempo_map = new CellSink<TempoMap>(null);
+
+            unlisteners.push(
+                loop_state.listen(state => {
+                    loopOverlay.alpha = state ? 1.0 : 0.2;
+                })
+            );
 
             const position_delta =
                 time_delta_s.snapshot4(
@@ -188,12 +204,13 @@ export class Transport extends SelfDisposingContainer {
                     .filter(Number.isFinite);
 
             unlisteners.push(
-                position.listen(p => transport.x = p * 128),
+                position.listen(p => transport.x = p * PIXELS_PER_SECOND),
             );
         });
 
         this._dispose = () => {
             unlisteners.forEach(unlistener => unlistener());
+            this.removeChild(loopOverlay);
             this.removeChild(transport);
             this.removeChild(buttons.loopEnabled);
             this.removeChild(buttons.resetPosition);
